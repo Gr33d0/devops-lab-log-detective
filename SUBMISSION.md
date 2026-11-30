@@ -22,31 +22,13 @@ Answer in your own words. Where a question asks for output, paste it in a code b
 
 <!-- replace this line with your answer -->
 
-### Q3. Paste your `analyze.sh` output for the log. Which one pipeline in the script are you proudest of, and why does `sort | uniq -c | sort -rn` appear so often?
+### Q3. Paste the output of `./verify.sh`. It must end with **ALL CHECKS PASSED**.
 
 **Your answer:**
 
 <!-- replace this line with your answer -->
 
-### Q4. What exit code does `alert.sh` use and why does that matter to a cron job or a CI pipeline? What threshold would you choose for production and why?
-
-**Your answer:**
-
-<!-- replace this line with your answer -->
-
-### Q5. What would you change to run this on a log that is 50 GB instead of 5 MB?
-
-**Your answer:**
-
-<!-- replace this line with your answer -->
-
-### Q6. Paste the output of `./verify.sh`. It must end with **ALL CHECKS PASSED**.
-
-**Your answer:**
-
-<!-- replace this line with your answer -->
-
-### Q7. **Tear down.** Paste the output of `./verify-teardown.sh`. It must end with **TEARDOWN VERIFIED**.
+### Q4. **Tear down.** Paste the output of `./verify-teardown.sh`. It must end with **TEARDOWN VERIFIED**.
 
 **Your answer:**
 
