@@ -1,6 +1,6 @@
 # LAB | Shell: The 03:12 Incident
 
-**In short:** something went wrong on the website overnight, and the only evidence is a 40,000-line log file. You learn to question it with classic command-line tools, then write two small scripts: one that summarises any log, and one that raises an alert.
+**In short:** something went wrong on the website overnight, and the only evidence is a 40,000-line log file. You learn to question it with classic command-line tools, then complete two small scripts: one that summarises any log, and one that raises an alert.
 
 | You start with | You finish with |
 |----------------|-----------------|
@@ -13,7 +13,7 @@ At 03:12 the site started failing, and at 03:19 it recovered by itself. Security
 > **Your mission**
 > - Explore the log with the classic text tools (`grep`, `awk`, `cut`, `sort`, `uniq`)
 > - Reconstruct the night: outage, scraper, password guesser, slow period
-> - Write `analyze.sh` and `alert.sh` that anyone on the team can run
+> - Complete `analyze.sh` and `alert.sh` so anyone on the team can run them
 > - Explain the incident in a short, evidence-based timeline
 
 **Time:** 75-90 min | **Cost:** free | **You need:** Bash, Python 3, `awk`, `sort`, `uniq` in your Ubuntu environment
@@ -57,7 +57,7 @@ Do these by hand in the terminal first. Do not write a script yet.
 
 Use your pipelines to answer, and keep the commands. They go into your submission.
 
-1. **The outage.** Which requests returned 5xx? Which path? Print only the time (hour and minute) of every 5xx and count them per minute. When did it start, when did it end, and which minute was the worst?
+1. **The outage.** Which requests returned 5xx? Which path? Print only the time (hour and minute) of every 5xx and count them per minute. (The time is field `$4`, like `[10/Nov/2026:03:12:44`; `substr($4,14,5)` cuts out the `03:12` part.) When did it start, when did it end, and which minute was the worst?
 2. **The scraper.** Which IP made by far the most requests? What is its user agent? What status codes does it get? Look at the paths it requests: are they paths real users would visit? How can you tell a bot from a busy customer?
 3. **The password guesser.** Which requests return 401? To which path, from which IP, at what time of day? How many in how many minutes?
 4. **The slow hour.** The last field is the request time. Which requests took more than 3 seconds? Which path, which time window? (Hint: `awk '$NF > 3'`.)
@@ -68,7 +68,7 @@ Use your pipelines to answer, and keep the commands. They go into your submissio
 
 ## Part 3 - Build analyze.sh
 
-Create the file with `nano analyze.sh` (`Ctrl+O`, `Enter` saves, `Ctrl+X` closes), and make it executable once: `chmod +x analyze.sh`.
+`analyze.sh` is already in the repository. Open it with `nano analyze.sh` (`Ctrl+O`, `Enter` saves, `Ctrl+X` closes) and read it: the checks and the first three sections (`TOTAL`, `STATUS`, `TOP_IPS`) are written for you as examples, with a comment that explains each one. **Your job is the two `TODO` sections at the end**: `TOP_5XX_PATHS` (the `TOP_IPS` pipeline with one change) and `PEAK_5XX_MINUTE` (the same idea, with the three changes listed in the file). Run `./analyze.sh data/access.log` after each one.
 
 `analyze.sh <logfile>` prints **exactly** this format (the tests compare it line by line):
 
@@ -97,20 +97,20 @@ Rules:
 - `PEAK_5XX_MINUTE` is the `HH:MM` with the most 5xx and its count. If there are no 5xx at all print `PEAK_5XX_MINUTE none 0`, and `TOP_5XX_PATHS` has no lines.
 - Always print the four `STATUS` lines, even when a class has 0.
 - No argument: print a usage message to stderr and exit **2**. File missing or unreadable: an error on stderr and exit **2**.
-- Start with `set -euo pipefail`.
 
-Build it one section at a time, run it after each addition. Tip: every section is a pipeline you already wrote in Part 1 and 2.
+Compare your output with the block above, line by line. Tip: the two sections you write are the pipelines you already ran in Part 2.
 
 ---
 
 ## Part 4 - Build alert.sh
 
-`alert.sh <logfile> <threshold-percent>` decides whether the error rate is too high:
+`alert.sh` is in the repository too, almost finished: it already counts the requests, computes the percentage and compares it with the threshold. Open it with `nano alert.sh`: **your job is the `TODO` at the end**, the decision. `alert.sh <logfile> <threshold-percent>` must:
 
-- Compute the percentage of requests with a 5xx status.
 - If it is **greater than** the threshold: print `ALERT: ...` with the numbers and exit **1**.
 - Otherwise print `OK: ...` and exit **0**.
-- Wrong number of arguments: usage, exit **2**.
+- Wrong number of arguments: usage, exit **2** (done for you).
+
+Try it: `./alert.sh data/access.log 1` must print `ALERT: ...`, and `./alert.sh data/access.log 5` must print `OK: ...`. Check the exit code with `echo $?`.
 
 > **Think** Why use the exit code instead of only printing text? Imagine the script running from cron every minute and from a CI pipeline step: what does each one do with a non-zero exit code? What threshold would you set for Clippy, and what would a threshold that is too low cost the team?
 
