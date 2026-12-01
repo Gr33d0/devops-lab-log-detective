@@ -1,14 +1,14 @@
 # LAB | Shell: The 03:12 Incident
 
+**In short:** something went wrong on the website overnight, and the only evidence is a 40,000-line log file. You learn to question it with classic command-line tools, then write two small scripts: one that summarises any log, and one that raises an alert.
+
+| You start with | You finish with |
+|----------------|-----------------|
+| one big access log and four unanswered questions | the four answers backed by evidence, `analyze.sh` and `alert.sh` that work on any log, and a green `verify.sh` |
+
 ## The situation
 
-```text
-10:00 DEADLINE  one page for the CEO
-```
-
-At 03:12 the overnight phone rang; at 03:19 it went quiet. Nobody woke up, and monitoring says the site "recovered by itself". Security noticed odd traffic and the CFO asks why the bandwidth bill grew. The CEO wants one page.
-
-The only evidence is the server's access log: 40,000 lines. Nobody reads that by eye, so you will build two small tools that turn it into answers: one that **summarises** a log, and one that **raises an alert** when the error rate is too high. Then you will use the first to solve four small mysteries hidden in the log, and keep both for every log that comes after.
+At 03:12 the site started failing, and at 03:19 it recovered by itself. Security noticed odd traffic, and finance asks why the bandwidth bill grew. The CEO wants one page by 10:00, and nobody can read 40,000 lines by eye.
 
 > **Your mission**
 > - Explore the log with the classic text tools (`grep`, `awk`, `cut`, `sort`, `uniq`)
@@ -67,6 +67,8 @@ Use your pipelines to answer, and keep the commands. They go into your submissio
 ---
 
 ## Part 3 - Build analyze.sh
+
+Create the file with `nano analyze.sh` (`Ctrl+O`, `Enter` saves, `Ctrl+X` closes), and make it executable once: `chmod +x analyze.sh`.
 
 `analyze.sh <logfile>` prints **exactly** this format (the tests compare it line by line):
 
