@@ -48,9 +48,97 @@ In order: client IP, two unused fields, time, request (method, path, protocol), 
 
 ---
 
+## Your toolbox: seven small tools in ten minutes
+
+You have not used these tools before, and that is fine: each does one tiny job, and the trick of the lab is **chaining** them with the pipe `|` (it feeds the output of one tool into the next). Learn them on a six-line toy log first, then use them on the real one.
+
+```bash
+mkdir -p ~/tools-demo && cd ~/tools-demo
+cat > mini.log <<'EOF'
+10.0.0.1 GET /home 200
+10.0.0.2 GET /shop 200
+10.0.0.1 GET /shop 404
+10.0.0.3 POST /login 401
+10.0.0.1 GET /home 200
+10.0.0.2 GET /home 500
+EOF
+```
+
+Each line is: who (IP), what they did, the path, and the status code. Run each command below and compare with **You should see**.
+
+### Look at a file: `wc`, `head`, `tail`
+
+```bash
+wc -l mini.log        # how many lines
+head -2 mini.log      # the first 2 lines
+tail -1 mini.log      # the last line
+```
+
+**You should see** `6 mini.log`, then the first two lines, then `10.0.0.2 GET /home 500`.
+
+### Keep only some lines: `grep`
+
+`grep TEXT file` prints the lines that contain TEXT.
+
+```bash
+grep 404 mini.log     # lines containing 404
+grep -c GET mini.log  # -c: just count them
+grep -v 200 mini.log  # -v: the lines that do NOT contain 200
+```
+
+**You should see** one line with `/shop 404`, then `5`, then the three lines that are not `200`.
+
+### Keep only some columns: `cut` and `awk`
+
+Both split a line into **fields** (the "words"). `cut` needs to be told the separator (`-d' '` is a space) and the field number (`-f1`):
+
+```bash
+cut -d' ' -f1 mini.log        # the first field of every line
+```
+
+`awk` splits on spaces by itself and calls the fields `$1`, `$2`, `$3`... (`$NF` is the last one). It is more powerful: it can print any fields, and also **choose lines by a test**.
+
+```bash
+awk '{print $3}' mini.log                  # the third field: the path
+awk '$4 == 200' mini.log                   # only the lines whose 4th field is 200
+awk '$4 >= 400 {print $1, $4}' mini.log    # for lines with status 400 or more: print the IP and the status
+awk '$4 >= 400 {n++} END {print n}' mini.log   # count those lines (n++ adds one; END runs once, at the end)
+```
+
+**You should see** the six IPs; then the paths; then three lines with `200`; then `10.0.0.1 404`, `10.0.0.3 401`, `10.0.0.2 500`; then `3`. Read the pattern: **`awk 'TEST {ACTION}'`** means "for each line where TEST is true, do ACTION". With no test it runs on every line, with no action it prints the line.
+
+### Count things: `sort` and `uniq -c`
+
+`uniq -c` counts **repeated neighbouring lines**, so the lines must be sorted first. See what happens without the `sort`:
+
+```bash
+cut -d' ' -f1 mini.log | uniq -c            # WRONG: nothing is next to its twin
+cut -d' ' -f1 mini.log | sort | uniq -c     # right
+```
+
+**You should see** six lines each with a count of `1` the first time, and `3 10.0.0.1`, `2 10.0.0.2`, `1 10.0.0.3` the second time. Add a last `sort -rn` to put the biggest count first (`-r` reverse, `-n` as numbers) and `head -1` to keep only the top one:
+
+```bash
+cut -d' ' -f1 mini.log | sort | uniq -c | sort -rn | head -1
+```
+
+**You should see** `3 10.0.0.1`: the busiest client. This one line, **`sort | uniq -c | sort -rn | head`**, is the heart of log analysis. Read it aloud: "sort, count the repeats, biggest first, show the top".
+
+### The remaining tricks
+
+| Command | What it does |
+|---------|--------------|
+| `sort -u` | sort and keep one of each value (`... \| sort -u \| wc -l` counts the **different** values: here `3`) |
+| `sed -n '1p;$p'` | print only the first and the last line |
+| `awk '{print substr($1,14,5)}'` | cut 5 characters out of field 1, starting at character 14 (used later to get `03:12` out of a time) |
+
+`man awk`, `man sort` and `man uniq` have the full story; for this lab, what you just saw is enough. If you can say what `sort | uniq -c | sort -rn | head` does to a list, you are ready for the real log.
+
+---
+
 ## Part 1 - Recon: learn the format with your own eyes
 
-Do these by hand in the terminal first. Do not write a script yet.
+Do these by hand in the terminal first. Do not write a script yet. Go back to the toolbox above whenever a command feels unfamiliar.
 
 1. How many lines are there? (`wc -l`) What are the first and last timestamps? (`head -1`, `tail -1`)
 2. `awk '{print $9}' data/access.log | sort | uniq -c | sort -rn`: what does each stage of the pipeline do? Run it one stage at a time (add one `|` stage per run, with `| head` at the end) and watch the output change. The last stage should look like a table: a count, then a status code, biggest count first.
@@ -105,6 +193,11 @@ All four stories are the same recipe as Part 1: **pick a field, count the values
 ## Part 3 - Build analyze.sh
 
 `analyze.sh` is already in the repository. Open it with `nano analyze.sh` (`Ctrl+O`, `Enter` saves, `Ctrl+X` closes) and read it: the checks and the first three sections (`TOTAL`, `STATUS`, `TOP_IPS`) are written for you as examples, with a comment that explains each one. **Your job is the two `TODO` sections at the end**: `TOP_5XX_PATHS` (the `TOP_IPS` pipeline with one change) and `PEAK_5XX_MINUTE` (the same idea, with the three changes listed in the file). Run `./analyze.sh data/access.log` after each one.
+
+Two bits of notation in the file that the toolbox did not show:
+
+- `awk '$9 ~ /^5/'` means "lines whose 9th field **starts with** 5" (`~` is "matches", `/^5/` is the pattern "starts with 5"), which catches 500, 502, 503 and so on in one test.
+- `sort -k1,1nr -k2,2` means "sort by the count first (biggest first), and when counts tie, by the value A to Z". That is the tie rule of the output format below.
 
 `analyze.sh <logfile>` prints **exactly** this format (the tests compare it line by line):
 
