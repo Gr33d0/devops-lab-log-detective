@@ -36,6 +36,16 @@ You get `data/access.log`. Every line looks like this:
 
 In order: client IP, two unused fields, time, request (method, path, protocol), status, bytes, referrer, user agent, and the **request time in seconds**.
 
+**Words you will meet in this lab:**
+
+| Word | Meaning |
+|------|---------|
+| **status code** | the three-digit answer of the server: `2xx` worked, `3xx` redirect, `4xx` the client asked wrongly, `5xx` the **server** failed |
+| `401` / `404` | "you are not logged in" / "that page does not exist" |
+| **user agent** | the name the program making the request gives itself (`Mozilla/5.0` for a browser, `python-requests` for a script) |
+| **scraper / bot** | a program that requests pages automatically, much faster and more regularly than a person |
+| **field** (in `awk`) | a "word" of the line: `awk '{print $9}'` prints the 9th word of every line, `$NF` is the last one |
+
 ---
 
 ## Part 1 - Recon: learn the format with your own eyes
@@ -43,11 +53,25 @@ In order: client IP, two unused fields, time, request (method, path, protocol), 
 Do these by hand in the terminal first. Do not write a script yet.
 
 1. How many lines are there? (`wc -l`) What are the first and last timestamps? (`head -1`, `tail -1`)
-2. `awk '{print $9}' data/access.log | sort | uniq -c | sort -rn`: what does each stage of the pipeline do? Run it one stage at a time and watch the output change.
+2. `awk '{print $9}' data/access.log | sort | uniq -c | sort -rn`: what does each stage of the pipeline do? Run it one stage at a time (add one `|` stage per run, with `| head` at the end) and watch the output change. The last stage should look like a table: a count, then a status code, biggest count first.
 3. How many requests failed with a 5xx status? Is that a lot? (Percentage, not count.)
-4. Which `awk` field numbers hold the IP, the time, the method, the path and the status? Print each one for the first three lines.
+4. Which `awk` field numbers hold the IP, the time, the method, the path and the status? Print each one for the first three lines (for example `head -3 data/access.log | awk '{print $1, $4}'`, then try other numbers).
+
+<details>
+<summary>Show the field numbers</summary>
+
+IP `$1`, time `$4` (it starts with `[`), method `$6` (it starts with `"`), path `$7`, status `$9`, bytes `$10`, request time `$NF` (the last one). `head -3 data/access.log | awk '{print $1, $4, $6, $7, $9}'` prints all five.
+
+</details>
 
 > **Predict** Out of all requests, what percentage are 5xx? Write a number, then compute it.
+
+<details>
+<summary>Show a way to compute it</summary>
+
+`awk '$9 >= 500 {n++} END {printf "%.1f%%\n", 100 * n / NR}' data/access.log`: `n++` counts the matching lines, `NR` is the number of lines read, and `END` runs once at the end. For the log you generated the answer is about 2.3%.
+
+</details>
 
 > **Think** Why does `sort | uniq -c | sort -rn` appear in nearly every log analysis? What breaks if you forget the first `sort`?
 
@@ -62,7 +86,19 @@ Use your pipelines to answer, and keep the commands. They go into your submissio
 3. **The password guesser.** Which requests return 401? To which path, from which IP, at what time of day? How many in how many minutes?
 4. **The slow hour.** The last field is the request time. Which requests took more than 3 seconds? Which path, which time window? (Hint: `awk '$NF > 3'`.)
 
-> **Break it** Your colleague says "the 5xx at 03:12 were a DDoS". Use the data to argue for or against: how many different client IPs hit the failing endpoint during the outage, compared with a normal hour?
+<details>
+<summary>Stuck on a story? Show the pipeline shape</summary>
+
+All four stories are the same recipe as Part 1: **pick a field, count the values, look at the top**.
+
+- **Outage:** `awk '$9 >= 500 {print substr($4,14,5)}' data/access.log | sort | uniq -c`, and the same with `$7` (the path) instead of the time.
+- **Scraper:** `awk '{print $1}' data/access.log | sort | uniq -c | sort -rn | head`, then `grep THE_IP data/access.log | head` to read what that IP asks for, and its user agent.
+- **Password guesser:** `awk '$9 == 401 {print $1, $7}' data/access.log | sort | uniq -c | sort -rn | head`; for the time window, print `substr($4,14,5)` and look at the first and last values (`sort | sed -n '1p;$p'`).
+- **Slow hour:** `awk '$NF > 3 {print $7, substr($4,14,5)}' data/access.log | sort | uniq -c | sort -rn | head`.
+
+</details>
+
+> **Break it** Your colleague says "the 5xx at 03:12 were a DDoS". Use the data to argue for or against: how many different client IPs hit the failing endpoint during the outage, compared with a normal hour? (`sort -u` keeps one of each value, and `wc -l` counts them.)
 
 ---
 
